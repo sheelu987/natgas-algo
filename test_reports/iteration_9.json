@@ -1,0 +1,25 @@
+{
+  "summary": "iter9 backend-only verification PASSED. 35/35 unit tests green (test_scrip_master + test_strategy_math, +9 new for zero-pct qty split and max_reentries guard). 7/7 new integration tests in test_iter9.py pass: (a) /api/health scrip_loaded=true & scheduler_running=true, (b) admin login OK, (c) POST /api/strategy round-trip persists max_reentries=3, reentry_count=0, t1/t2/t3 pcts, (d) re-post with reentry_count=2 persists, (e) POST /api/strategy/{sid}/reset-reentry returns 200 and zeroes counter, (f) reset on non-existent sid returns 404, (g) broker LIVE mode round-trip, (h) runtime-ip matches:bool, (i) /api/scrip/resolve NATURALGAS returns available_strikes[]. Backend imports clean (`from server import reset_reentry` OK). Backend logs show no startup errors — scheduler loop started, no crash on new guard code path.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_iter9.py",
+    "/app/backend/tests/test_scrip_master.py",
+    "/app/backend/tests/test_strategy_math.py",
+    "/app/test_reports/pytest/iter9_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py now ~1141 lines — nearing 700-line split threshold; consider extracting strategy/broker/scheduler modules before next feature.",
+    "POST /api/strategy is used as upsert (via id in body) to update reentry_count — a dedicated PATCH /api/strategy/{sid} would be cleaner and safer.",
+    "Re-entry guard code path can only be smoke-tested in market hours; unit-test coverage (5 new tests) is sound but consider a dry-run manual verification once market opens."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter9.py"],
+  "success_rate": {"backend": "100%", "frontend": "skipped-per-request"},
+  "test_credentials": "susheel@rachialgo.com / Seelu_75@ (admin) — login works.",
+  "seed_data_creation": "TEST_iter9_natgas strategy created transiently and deleted in teardown.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "New fields max_reentries + reentry_count round-trip via POST /api/strategy verified. Reset endpoint /api/strategy/{sid}/reset-reentry works (200 on success, 404 on missing). Re-entry poller (line ~880) only runs in market hours; unit tests cover the guard logic. If retesting, run: cd /app/backend && python -m pytest tests/test_scrip_master.py tests/test_strategy_math.py tests/test_iter9.py -v (42 total).",
+  "rca of the issue": "N/A — this iteration is feature verification, no bug reproduction needed. All fixes as described in review_request are working."
+}

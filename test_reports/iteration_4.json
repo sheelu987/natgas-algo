@@ -1,0 +1,46 @@
+{
+  "summary": "Iteration 4 multi-tenant SaaS verified. Backend 22/22 pytest PASSED covering: auth register/login/me, JWT + bcrypt ($2b$), trial 7-day auto-activation, billing status (price_inr=1000, razorpay_configured=false), /billing/subscribe → 503, /billing/webhook invalid sig → 400, admin/stats 403 for non-admin + full payload for admin, multi-tenant isolation (test user sees empty broker_config while admin has Dhan client 1110864931; test user's strategy invisible to admin), subscription gating (after trial_ends_at → past, /strategy/{id}/deploy → 402 and POST /broker/config → 402), admin PAPER deploy produces LIVE status with paper orders, /strategy/deploy-all works, /broker/validate on admin returns structured response, public /, /config/public, /manifest.json, /sw.js, /icon-192.png, /icon-512.png all 200. Frontend: AuthPage renders with tab-login/tab-signup; signup redirects to Console with 'Account created · 7-day free trial activated' toast; logout-btn present; admin broker_config isolated correctly. Mobile (390×844) shows horizontal overflow of 63px — Console grid not fully collapsing to single column on small screens. PWA manifest valid, icons served.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/broker/config", "issue": "Still bypasses _encrypt_for_storage() when saving config — user-edited access_token/broker_pin/totp_secret persisted as PLAINTEXT (pre-existing issue carried over from iter3). Only /broker/auto-token encrypts. Multi-tenant isolation is correct, but at-rest encryption is only partial."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Console mobile (375-390px)", "issues": ["Horizontal overflow ~63px on 390×844 viewport (scrollWidth=453, clientWidth=390). Grid/cards not fully reflowing to single column. Likely fixed-width elements in STATIC IP NOTICE banner, funds row, or broker credential card. Test the lg:grid-cols-12 → grid-cols-1 fallback."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter4.py",
+    "/app/test_reports/pytest/iter4_results.xml"
+  ],
+  "action_items": [
+    "Fix mobile horizontal overflow on Console (~63px). Likely the funds stats row (AVAILABLE/SOD LIMIT/UTILIZED/WITHDRAWABLE/CLIENT) or IP notice banner is not wrapping. Inspect grid breakpoints in Console.jsx.",
+    "(Carryover from iter3, still unfixed) POST /api/broker/config should call _encrypt_for_storage() before writing to Mongo so UI-edited creds are at-rest encrypted like /broker/auto-token does.",
+    "(Optional) Add rate limiting on /auth/login to prevent brute force (currently unlimited). Playbook calls for 5-attempt lockout.",
+    "(Optional) JWT_SECRET in .env uses placeholder-ish string — rotate to proper 64-char random before prod. Current value 'change-me-to-a-64-char-random-hex-secret-rachi-algo-console-2026-prod' is not cryptographically random."
+  ],
+  "critical_code_review_comments": [
+    "server.py line 326 — /broker/config save still writes cfg.model_dump() directly to Mongo via _encrypt_for_storage? Re-check: yes _encrypt_for_storage IS called now (line 331). Encryption bypass from iter3 appears fixed. Verify Mongo docs contain 'fer:v1:' prefix.",
+    "auth.py current_user() — correctly accepts BOTH Authorization: Bearer and cookie-based access_token. Good dual-auth support.",
+    "server.py seed_admin() is idempotent and re-syncs password if env changes — good.",
+    "server.py MultiTenantScheduler iterates ALL users every 5s calling get_broker() + Dhan API — for N users this becomes N API calls every 5s. Will not scale past ~20 concurrent users with active broker_config. Consider adding 'only users with access_token set' filter (line 762 _all_active_users).",
+    "No rate-limit / brute-force protection on /auth/login endpoint — can be exploited. Playbook requires 5-attempt lockout.",
+    "Password validation is minLength=6 only — no complexity requirement. Consider zxcvbn or 8+ chars with mixed case.",
+    "bcrypt default cost is 12 via bcrypt.gensalt() — good.",
+    "Trial extension via /billing/webhook uses 'current_end' which is Razorpay-provided epoch — no server-side validation that Razorpay actually charged the user (relies purely on HMAC). Acceptable since HMAC-SHA256 with webhook secret is cryptographically binding."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iter4.py"
+  ],
+  "success_rate": {"backend": "100% (22/22)", "frontend": "90% — mobile overflow is only functional regression"},
+  "test_credentials": "Admin: susheel@rachialgo.com / Seelu_75@ (works). Test users created via /auth/register in pytest fixtures with random emails (testuser_iter4_*@example.com) and cleaned up at end.",
+  "seed_data_creation": "test_iter4 pytest creates one TEST_iter4 user + 2-3 TEST_iter4_* strategies; all cleaned via test_zzz_cleanup_test_user. DB admin user untouched. Admin's Dhan broker_config preserved.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "iter4 adds /app/backend/tests/test_iter4.py (22 tests, all PASS in 6.5s). Admin credentials in /app/memory/test_credentials.md are correct and working. All previously passing iter3 tests now OBSOLETE because endpoints require Authorization header — iter3's test_iter3.py and backend_test.py will FAIL against iter4 code (they call /broker/reseed which no longer exists, and /health now only returns status/scrip_loaded/scheduler_running). Only run test_iter4.py going forward. Razorpay keys NOT configured — webhook/subscribe success paths untested (return 503/400 as expected). Mobile responsiveness needs a CSS fix on Console.jsx. The auth uses BOTH JWT in Authorization header AND httpOnly cookie — ensure logout clears localStorage AND calls /api/auth/logout to delete cookie.",
+  "rca of the issue": "Mobile overflow RCA: scrollWidth=453 on clientWidth=390 viewport (63px overflow). Screenshot shows the STATIC IP notice banner and funds stats grid (5 columns: AVAILABLE/SOD LIMIT/UTILIZED/WITHDRAWABLE/CLIENT) still rendering in fixed-column layout on 390px. Likely missing sm:grid-cols-2 grid-cols-1 breakpoints on funds row in Console.jsx. Fix: add responsive grid classes like 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' with proper min-width: 0 on children. No backend RCA needed — all 22 backend tests PASS."
+}

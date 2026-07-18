@@ -1,0 +1,25 @@
+{
+  "name": "Rachi Algo Console",
+  "short_name": "Rachi Algo",
+  "description": "Dhan API algo trading console — NSE / BSE / MCX options with auto strike, T1/T2/T3 targets, scheduler & Telegram alerts.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#000000",
+  "background_color": "#000000",
+  "categories": ["finance", "productivity"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any maskable"
+    }
+  ]
+}

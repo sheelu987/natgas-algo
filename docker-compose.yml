@@ -1,0 +1,43 @@
+version: "3.9"
+
+services:
+  mongo:
+    image: mongo:7
+    container_name: rachi-mongo
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db
+    networks: [rachi]
+
+  backend:
+    build: ./backend
+    container_name: rachi-backend
+    restart: unless-stopped
+    env_file: ./backend/.env
+    environment:
+      MONGO_URL: mongodb://mongo:27017
+      DB_NAME: rachi_prod
+      CORS_ORIGINS: "*"
+    depends_on: [mongo]
+    ports:
+      - "8001:8001"
+    networks: [rachi]
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        REACT_APP_BACKEND_URL: ${PUBLIC_BACKEND_URL:-http://69.164.244.18:8001}
+    container_name: rachi-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on: [backend]
+    networks: [rachi]
+
+volumes:
+  mongo_data:
+
+networks:
+  rachi:
+    driver: bridge

@@ -1,0 +1,42 @@
+{
+  "summary": "Iteration 5 backend-only verification of NIFTY/FINNIFTY exact-match scrip resolve fix + MCX nearest-future fallback + cosmetic frontend changes. 20/20 pytest unit tests (test_scrip_master.py + test_strategy_math.py) PASS — proves exact-match guarantee on UNDERLYING_SYMBOL/SM_SYMBOL_NAME/SYMBOL_NAME/UNDERLYING fields. New /app/backend/tests/test_iter5.py adds 12 HTTP-level integration tests against the public REACT_APP_BACKEND_URL — all 12 PASS in 7s. Auth login/me/logout works for admin. /api/health returns scrip_loaded=true + scheduler_running=true. /api/scrip/symbols returns {symbols: {...}} containing all 8 expected underlyings (NIFTY, BANKNIFTY, FINNIFTY, MIDCPNIFTY, NATURALGAS, CRUDEOILM, SENSEX, BANKEX). /api/scrip/resolve for NIFTY / FINNIFTY / BANKNIFTY / MIDCPNIFTY each returns 200 with proper JSON shape — security_id=null and strike=0 for all four because Dhan returns DH-905 (Emergent pod IP not in user's VPS whitelist), which is EXPECTED and acceptable per the request. NATURALGAS strategy creation accepted by validator (sl_points=2, target_gap=5, qty splits 25/25/50, quantity=1). Frontend static checks: emergent-badge string count is 0 both in /app/frontend/public/index.html source AND in the rendered HTML served from the public URL. auth.jsx logout catch block now logs console.warn instead of being empty (line 57-61). Console.jsx positions table uses `key={p.securityId || p.tradingSymbol || pos-${i}}` (line 627) — stable composite key instead of pure array index. Total: 32 backend tests PASS, 0 fail.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter5.py",
+    "/app/backend/tests/test_scrip_master.py",
+    "/app/backend/tests/test_strategy_math.py",
+    "/app/test_reports/pytest/iter5_pytest.xml",
+    "/app/test_reports/pytest/iter5_http.xml"
+  ],
+  "action_items": [
+    "(Pre-flight note for user) Live /api/scrip/resolve calls from the Emergent preview pod return security_id=null because Dhan API blocks the pod's IP with DH-905. This is harmless for testing — once the user's algo runs from their own VPS with the whitelisted IP, the scrip_master will return real security_ids. The exact-match logic itself is fully verified by unit tests against an in-memory scrip dataframe containing NIFTY+FINNIFTY+MIDCPNIFTY+BANKNIFTY rows.",
+    "(Carryover, not retested this iter) POST /api/broker/config encryption — verified fixed in iter4 already.",
+    "(Carryover, not retested this iter) Mobile horizontal overflow ~63px on Console — frontend not tested this iter."
+  ],
+  "critical_code_review_comments": [
+    "scrip_master.find_option() now uses `df[df['UNDERLYING_SYMBOL'] == underlying]` style exact equality across 4 candidate columns instead of `underlying in sym` substring — this is the correct fix for the NIFTY/FINNIFTY collision. Unit test `test_nifty_does_not_match_finnifty` enforces the guarantee.",
+    "scrip_master.find_nearest_future() correctly filters FUTCOM rows by exact underlying + future expiry date, sorted by expiry — appropriate for NATURALGAS / CRUDEOIL nearest-month auto-rollover.",
+    "server.py scrip_resolve() MCX fallback path uses find_nearest_future().security_id to fetch spot LTP via Dhan ltp() before strike rounding — correct because MCX commodities have no IDX_I segment.",
+    "auth.jsx line 25 (fetchMe catch) is still empty `} catch {` — the request mentioned line ~55 logout fix; that one IS fixed (line 57 catches err and console.warns). Minor consistency issue: fetchMe could also log a warning, but functionally it correctly clears state which is the desired silent-recovery behavior, so leaving as-is is acceptable.",
+    "Console.jsx positions key fallback chain (securityId → tradingSymbol → pos-${i}) is sound; only collision risk is when both securityId and tradingSymbol are null which would be a degenerate Dhan response — acceptable.",
+    "20+12 = 32 tests adequately cover the scrip-master exact-match guarantee, qty-split math (25/25/50, equal-split, min-qty protection), SL/target arithmetic for both BUY and SELL legs, and HTTP-level smoke for auth/health/scrip/strategy. Live order placement (POST /api/strategy/{id}/deploy) was deliberately NOT exercised per the explicit user instruction."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iter5.py"
+  ],
+  "success_rate": {"backend": "100% (32/32)", "frontend": "not tested this iter (backend-only request)"},
+  "test_credentials": "Admin: susheel@rachialgo.com / Seelu_75@ — login + me + logout all 200. JWT bearer token used for all authenticated requests.",
+  "seed_data_creation": "test_iter5 creates one TEST_iter5_NATGAS strategy via POST /api/strategy and deletes it in fixture teardown. Admin's Dhan broker_config untouched. No live orders placed.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "iter5 adds /app/backend/tests/test_iter5.py (12 HTTP tests, all PASS in ~7s) on top of the 20-test pytest suite from this iteration's main agent work. To re-run full backend regression: `cd /app/backend && python -m pytest tests/test_scrip_master.py tests/test_strategy_math.py tests/test_iter5.py -v`. Note that any live Dhan API endpoint (/scrip/resolve, /broker/funds, /broker/orders) returns null/empty data from the Emergent preview pod because Dhan rejects with DH-905 IP-mismatch — this is EXPECTED. iter4's test_iter4.py is still valid but slower (~6.5s) and covers auth/billing/multi-tenant aspects not re-tested here. Mobile responsiveness issue on Console (carryover from iter4) was not re-checked. The NIFTY-vs-FINNIFTY regression bug is fully resolved at code level and verified by unit tests with an in-memory dataframe containing all the colliding underlyings.",
+  "rca of the issue": "Root cause (now fixed): scrip_master.find_option() previously did `if underlying in sym` (Python substring containment) on each scrip row's symbol fields. Because 'NIFTY' is a literal substring of 'FINNIFTY', 'BANKNIFTY', and 'MIDCPNIFTY', a query for NIFTY options could match any of those rows depending on dataframe row order — causing the user to occasionally get a FINNIFTY security_id when intending to trade NIFTY. Mitigation: switched to exact string equality `df[col] == underlying` across four candidate columns (UNDERLYING_SYMBOL, SM_SYMBOL_NAME, SYMBOL_NAME, UNDERLYING). Verified by test_nifty_does_not_match_finnifty + 3 sibling tests that check reverse direction too (FINNIFTY query must NOT return NIFTY). HTTP-level distinctness check is best-effort because live Dhan calls return null from the preview pod IP."
+}

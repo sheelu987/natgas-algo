@@ -1,0 +1,42 @@
+{
+  "summary": "Full backend + frontend testing of Dhan Algo Console. 16/16 pytest backend tests PASSED. Frontend loads, all data-testids present, flows (apply credentials, resolve, deploy, kill-switch toggle, tab navigation Logs/Orders/Positions) work end-to-end.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Resolve -> Deploy with default ATM moneyness + dummy token", "issue": "Resolve returns null security_id because spot LTP cannot be fetched without real token; subsequent Deploy returns 400 'Could not resolve security_id'. This is EXPECTED — works correctly if user chooses MANUAL strike or uses a valid token. Reported as observed console 400, not a bug.", "affected_selectors": ["deploy-btn"]}
+    ],
+    "design_issues": [
+      {"screen": "Header status badges", "issues": ["'TOKEN VALID' badge appears to reflect only that a token is set, not that POST /api/broker/validate actually succeeded. Could mislead users with invalid tokens. Consider wiring to validate endpoint response."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "(Optional) Wire the header 'TOKEN VALID/INVALID' badge to actual POST /api/broker/validate result rather than mere presence of token string.",
+    "(Optional) When resolve returns null security_id, surface a UI toast/alert rather than silently leaving Derived Details blank."
+  ],
+  "critical_code_review_comments": [
+    "server.py uses deprecated FastAPI @app.on_event('startup'/'shutdown'); should migrate to lifespan context.",
+    "scrip_master.py: find_option iterates ~230k rows per call (O(n)); acceptable for now, but consider building an in-memory index by (underlying, option_type) for performance as strategies scale.",
+    "dhan_service.get_spot_ltp: in case Dhan response schema differs (keys 'last_price' vs 'LTP'), function silently returns None — add a warning log.",
+    "deploy_strategy reuses scrip_resolve() function internally which re-downloads scrip master (ensure_loaded is cached but still adds call overhead). Acceptable.",
+    "No authentication/authorization on any /api endpoint — anyone with URL can save broker credentials and deploy. For an algo trading console, add at minimum a shared-secret header check.",
+    "BrokerConfig stores access_token and PIN as plaintext in Mongo — recommend encryption at rest (Fernet) before storing.",
+    "Kill-switch endpoint uses query param 'enable' but relies on FastAPI default bool coercion — works, but consider POST body for clarity."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py"
+  ],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "No auth used. Dummy Dhan: client_id=1110864931, access_token=dummy_jwt (PAPER mode).",
+  "seed_data_creation": "Created and deleted TEST_NiftyCE strategy during tests; a test broker_config doc persisted in Mongo (PAPER mode, dummy creds).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Scrip master (~230k rows) loads at backend startup in a few seconds via async task — first request during boot may see scrip_loaded=false momentarily. NIFTY manual strike 24500 resolves to a real security_id/expiry from Dhan CSV. PAPER mode deploy never calls Dhan and returns status=LIVE with 3 PAPER-xxx order IDs. Validate/Orders/Positions correctly return ok=false with dummy token without throwing."
+}

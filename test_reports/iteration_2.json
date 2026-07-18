@@ -1,0 +1,47 @@
+{
+  "summary": "Iteration 2 — tested new TOTP auto-token, runtime-ip detection, prev-close fallback resolve, funds widget, IP warning banner. Backend: 15/15 pytest PASSED against REAL Dhan v2 (auto-token rotated token, validate=true, funds=Rs 15.47, BANKNIFTY OTM1 PE + NIFTY ATM CE AUTO resolved real strikes/security_ids using prev-close fallback, paper deploy 3 legs LIVE). Frontend: initially BLANK BLACK SCREEN due to two undefined identifiers (`tokenLabel`/`tokenTone` and `autoToken`) — fixed by testing agent. After fix, all flows work: funds Rs 15.47 visible, IP warning shows pod IP 104.198.214.223 vs whitelisted IPv6 in LIVE mode, resolve produces real spot/strike/security_id/expiry, tabs navigate.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/broker/reseed", "issue": "Reseed does not reset `mode` field; if user previously saved LIVE, reseed leaves it LIVE. Acceptable but document."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "App.js header", "issue": "ReferenceError: `tokenLabel` is not defined — caused entire React app to crash to blank page (App error boundary fallback). Fixed by testing agent: added `tokenLabel`/`tokenTone` derived from broker.access_token presence.", "selector": "[data-testid=\"app-root\"]", "priority": "CRITICAL"},
+      {"component": "App.js auto-token button", "issue": "ReferenceError: `autoToken` is not defined — onClick handler referenced an undefined function, also crashed React. Fixed by testing agent: added `autoToken` async function calling POST /api/broker/auto-token.", "selector": "[data-testid=\"auto-token-btn\"]", "priority": "CRITICAL"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Top-bar status pills", "issues": ["'Token' pill shows SET/NONE based on string presence only — does not reflect actual /broker/validate result. Carryover from iter1; consider wiring to validation state."]},
+      {"screen": "IP warning banner", "issues": ["Banner only renders when `broker.mode === 'LIVE'`. In PAPER mode user has no visibility of IP mismatch even though it materially affects future LIVE attempts. Consider always showing as info pill."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Verify the two undefined-variable fixes the testing agent applied to /app/frontend/src/App.js (lines ~160 autoToken, ~225 tokenLabel/tokenTone). Consider implementing tokenLabel = validation.valid ? 'VALID' : 'INVALID' once /broker/validate is called (currently testing agent used SET/NONE).",
+    "(Optional) Show IP-mismatch banner in PAPER mode too (informational), since LIVE switch will fail otherwise.",
+    "(Optional) Reseed endpoint should preserve user-set mode/risk-limits or document that it resets only credential fields (current behavior keeps mode untouched, but is implicit)."
+  ],
+  "critical_code_review_comments": [
+    "Frontend App.js shipped with two undefined identifiers (`tokenLabel`, `tokenTone`, `autoToken`) — would have prevented any user from loading the app. Lint/CI gate is needed; run `yarn build` or eslint --max-warnings=0 before deploy.",
+    "auto-token endpoint stores rotated access_token in plaintext Mongo — same encryption-at-rest concern as iter1.",
+    "deploy_strategy resolves scrip BEFORE checking kill_switch (already short-circuited) but does so synchronously inside the request — acceptable for now but consider background pre-resolution.",
+    "/api/broker/auto-token has no client-side rate-limiting; user double-clicking the green button can hammer Dhan TOTP endpoint and trigger lock. Consider disabling button for ~30s after success.",
+    "App.js is now 526 lines; split into <Sidebar/>, <StrategyForm/>, <BottomTabs/> components for maintainability."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py",
+    "/app/frontend/src/App.js"
+  ],
+  "success_rate": {"backend": "100% (15/15)", "frontend": "100% (after 2 critical fixes by testing agent)"},
+  "test_credentials": "REAL Dhan creds from backend/.env (client 1110864931). Auto-token consumed once during pytest — TOTP step has rate limit, please avoid re-running test_auto_token_generates_new repeatedly.",
+  "seed_data_creation": "TEST_NiftyCE strategy created+deleted in DB. Broker config left with REAL creds + PAPER mode. Auto-token rotated the access_token in Mongo (new JWT now in DB; old env JWT remains in /app/backend/.env unchanged).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Pod outbound IP is IPv4 104.198.214.223; user whitelist is IPv6 — matches=false is permanent and EXPECTED. Real Dhan token validates fine, /funds returns availabelBalance=15.47. PAPER deploys are safe; never switch to LIVE for real order placement (DH-905 + insufficient funds). Auto-token endpoint hits Dhan TOTP — rate-limited, run sparingly. Backend tests fully reseed creds via POST /api/broker/reseed at session start so re-runs are idempotent. Two undefined identifiers in App.js were patched by iter2 testing agent (tokenLabel/tokenTone + autoToken function).",
+  "rca of the issue": "Frontend blank screen RCA: App.js JSX referenced `tokenLabel` (line 241) and `autoToken` (line 291 onClick) but neither was declared inside the component. React threw 'ReferenceError: tokenLabel is not defined' during render → App error boundary fallback rendered an empty fragment → user saw black screen with only the Emergent badge. Reproduction: visit production URL, observe console PAGEERROR. Mitigation applied: declared `const tokenLabel = broker.access_token ? 'SET' : 'NONE'` and `const tokenTone = ...` before return JSX, and added `autoToken` async function that POSTs /api/broker/auto-token. Page now renders cleanly with zero pageerrors."
+}
