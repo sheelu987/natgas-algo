@@ -235,8 +235,8 @@ SYMBOL_META = {
     "ZYDUSLIFE": {"fno_segment":"NSE_FNO","spot_segment":"NSE_EQ","spot_security_id":"7929","strike_step":10,"lot_size":900,"exchange":"NSE"},
     "CRUDEOIL":   {"fno_segment":"MCX_FO","spot_segment":"MCX_FO","spot_security_id":"114","strike_step":50,"lot_size":100,"exchange":"MCX"},
     "CRUDEOILM":  {"fno_segment":"MCX_FO","spot_segment":"MCX_FO","spot_security_id":"434383","strike_step":5,"lot_size":1,"exchange":"MCX"},
-    "NATGAS":     {"fno_segment":"MCX_FO","spot_segment":"MCX_FO","spot_security_id":"299","strike_step":5,"lot_size":1250,"exchange":"MCX"},
-    "NATGASM":    {"fno_segment":"MCX_FO","spot_segment":"MCX_FO","spot_security_id":"443467","strike_step":1,"lot_size":250,"exchange":"MCX"},
+    "NATGAS":     {"fno_segment":"MCX_FO","spot_segment":"MCX_FO","spot_security_id":"299","strike_step":5,"lot_size":1250,"exchange":"MCX","option_underlying":"NATURALGASM"},
+    "NATGASM":    {"fno_segment":"MCX_FO","spot_segment":"MCX_FO","spot_security_id":"443467","strike_step":1,"lot_size":250,"exchange":"MCX","option_underlying":"NATURALGASM"},
     "GOLD":       {"fno_segment":"MCX_FO","spot_segment":"MCX_FO","spot_security_id":"2850","strike_step":100,"lot_size":1,"exchange":"MCX"},
     "SILVER":     {"fno_segment":"MCX_FO","spot_segment":"MCX_FO","spot_security_id":"2962","strike_step":100,"lot_size":30,"exchange":"MCX"},
 }
